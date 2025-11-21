@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Chat with Ollama</title>
+    <style>
+        body {
+            font-family: "Inter", Arial, sans-serif;
+            background-color: #1e1e1e;
+            color: #e9e9e9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .chat-container {
+            width: 850px;
+            height: 600px;
+            background-color: #2b2b2b;
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.6);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .messages {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            scrollbar-width: thin;
+            scrollbar-color: #555 #2b2b2b;
+        }
+        .messages::-webkit-scrollbar {
+            width: 6px;
+        }
+        .messages::-webkit-scrollbar-thumb {
+            background-color: #555;
+            border-radius: 3px;
+        }
+        .message {
+            padding: 10px 14px;
+            border-radius: 8px;
+            max-width: 75%;
+            word-wrap: break-word;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .message.user {
+            background-color: #0d6efd;
+            color: #fff;
+            align-self: flex-end;
+        }
+        .message.ollama {
+            background-color: #3a3a3a;
+            color: #e1e1e1;
+            align-self: flex-start;
+        }
+        .input-container {
+            display: flex;
+            padding: 12px;
+            border-top: 1px solid #3e3e3e;
+            background-color: #252525;
+        }
+        .input-container input {
+            flex: 1;
+            padding: 12px 15px;
+            border-radius: 25px;
+            border: 1px solid #454545;
+            background-color: #1e1e1e;
+            color: #f0f0f0;
+            outline: none;
+            font-size: 14px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .input-container input:focus {
+            border-color: #0d6efd;
+            box-shadow: 0 0 4px #0d6efd;
+        }
+        .input-container button {
+            margin-left: 10px;
+            padding: 0 18px;
+            border: none;
+            border-radius: 25px;
+            background-color: #0d6efd;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+        .input-container button:hover {
+            background-color: #0b5ed7;
+        }
+        .input-container button:active {
+            transform: scale(0.97);
+        }
+        .stats {
+            padding: 8px 12px;
+            font-size: 12px;
+            background-color: #1d1d1d;
+            border-top: 1px solid #3e3e3e;
+            color: #aaa;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+<div class="chat-container">
+    <div id="messages" class="messages"></div>
+    <div class="input-container">
+        <input id="message" type="text" placeholder="Type your message...">
+        <button onclick="sendMessage()">Send</button>
+    </div>
+    <div class="stats" id="stats">Requests: 0 | Characters received: 0</div>
+</div>
+<script>
+    const messagesDiv = document.getElementById("messages");
+    const statsDiv = document.getElementById("stats");
+    let requestCount = 0;
+    let totalChars = 0;
+
+    function appendMessage(content, sender) {
+        const messageDiv = document.createElement("div");
+        messageDiv.classList.add("message", sender);
+        messagesDiv.appendChild(messageDiv);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+
+        if (sender === "ollama") {
+            let i = 0;
+            const interval = setInterval(() => {
+                messageDiv.textContent += content[i];
+                i++;
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+                if (i >= content.length) clearInterval(interval);
+            }, 50);
+        } else {
+            messageDiv.textContent = content;
+        }
+    }
+
+    function updateStats(charsReceived) {
+        requestCount++;
+        totalChars += charsReceived;
+        statsDiv.textContent = `Requests: ${requestCount} | Characters received: ${totalChars}`;
+    }
+
+    function sendMessage() {
+        const input = document.getElementById("message");
+        const msg = input.value.trim();
+        if (!msg) return;
+
+        appendMessage(msg, "user");
+        input.value = "";
+
+        fetch('/chat/send', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'message=' + encodeURIComponent(msg)
+        })
+            .then(response => response.text())
+            .then(data => {
+                appendMessage(data, "ollama");
+                updateStats(data.length); // Update stats
+            })
+            .catch(err => {
+                appendMessage("Error: " + err, "ollama");
+            });
+    }
+
+    document.getElementById("message").addEventListener("keypress", function(e) {
+        if (e.key === "Enter") sendMessage();
+    });
+</script>
+</body>
+</html>
